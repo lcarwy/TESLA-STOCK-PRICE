@@ -1,0 +1,44 @@
+{
+  "name": "plan-de-quartier-idf",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Plans de quartier interactifs de toutes les gares et stations d'Île-de-France.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json && tsc --noEmit -p scripts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "data": "node scripts/build-data.ts"
+  },
+  "dependencies": {
+    "@fontsource/fira-sans": "^6.0.0",
+    "@mapbox/maki": "^8.2.0",
+    "@preact/signals": "^2.12.0",
+    "maplibre-gl": "^6.23.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-core": "^7.4.1",
+    "workbox-expiration": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1"
+  }
+}

@@ -18,7 +18,7 @@ import type {
   StationIndex,
   StationPlan,
 } from '../src/domain/types.ts';
-import { distance } from '../src/domain/geo.ts';
+import { distance, isInside } from '../src/domain/geo.ts';
 import {
   centroid,
   clean,
@@ -28,6 +28,7 @@ import {
   pickName,
   round,
   simplify,
+  unionRings,
 } from './lib.ts';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -80,9 +81,12 @@ interface RawTrace {
   idrefligc: string;
 }
 interface Walk {
+  /** 计算时车站的位置 */
   at: LonLat;
-  walk5?: LonLat[];
-  walk10?: LonLat[];
+  /** 另外从哪些出口计算过 */
+  from?: LonLat[];
+  walk5?: LonLat[][];
+  walk10?: LonLat[][];
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -175,20 +179,50 @@ async function isochrone(at: LonLat, seconds: number): Promise<LonLat[] | undefi
   }
 }
 
-async function updateWalks(stations: Station[]): Promise<Record<string, Walk>> {
+/**
+ * 步行范围从车站中心算起。但中心点可能被 IGN 吸附到铁轨另一侧的路上，主出口反而落在圈外；
+ * 遇到圈外的出口，就从那个出口再算一次，合并进来。
+ */
+async function updateWalks(
+  stations: Station[],
+  exitsOf: (id: number) => Exit[],
+): Promise<Record<string, Walk>> {
   const cache = (await readJson<Record<string, Walk>>(WALK_CACHE)) ?? {};
+  const known = (s: Station): Walk | undefined => {
+    const walk = cache[s.id];
+    return walk && distance(walk.at, s.at) <= MOVED ? walk : undefined;
+  };
+  const missingExit = (s: Station, walk: Walk): LonLat | undefined =>
+    exitsOf(s.id).find(
+      ({ at }) =>
+        !isInside(at, walk.walk5 ?? []) && !walk.from?.some((o) => distance(o, at) <= MOVED),
+    )?.at;
+  const extend = async (walk: Walk, origin: LonLat): Promise<void> => {
+    const [w5, w10] = await Promise.all([isochrone(origin, 300), isochrone(origin, 600)]);
+    if (w5) walk.walk5 = unionRings([...(walk.walk5 ?? []), w5]);
+    if (w10) walk.walk10 = unionRings([...(walk.walk10 ?? []), w10]);
+  };
+
   const todo = stations.filter((s) => {
-    const known = cache[s.id];
-    return !known || distance(known.at, s.at) > MOVED;
+    const walk = known(s);
+    return !walk || missingExit(s, walk);
   });
-  console.log(`Isochrones à calculer : ${todo.length}`);
+  console.log(`Isochrones à calculer : ${todo.length} stations`);
   const save = () => writeFile(WALK_CACHE, toLines(cache));
   let done = 0;
   const worker = async () => {
     for (let s = todo.pop(); s; s = todo.pop()) {
-      const [walk5, walk10] = await Promise.all([isochrone(s.at, 300), isochrone(s.at, 600)]);
-      cache[s.id] = { at: s.at, ...(walk5 && { walk5 }), ...(walk10 && { walk10 }) };
-      if (++done % 100 === 0) {
+      let walk = known(s);
+      if (!walk) {
+        walk = { at: s.at };
+        await extend(walk, s.at);
+      }
+      for (let at = missingExit(s, walk); at; at = missingExit(s, walk)) {
+        await extend(walk, at);
+        (walk.from ??= []).push(at);
+      }
+      cache[s.id] = walk;
+      if (++done % 50 === 0) {
         console.log(`  ${done}`);
         await save(); // 中断后可以接着算
       }
@@ -349,7 +383,7 @@ async function main(): Promise<void> {
   guard('Accès', counts.exits, previous?.counts?.exits, 2000);
   guard('Arrêts de bus', counts.busStops, previous?.counts?.busStops, 20_000);
 
-  const walks = await updateWalks(stations);
+  const walks = await updateWalks(stations, exitsOf);
 
   // —— 写文件 ——
   await mkdir(PLANS, { recursive: true });

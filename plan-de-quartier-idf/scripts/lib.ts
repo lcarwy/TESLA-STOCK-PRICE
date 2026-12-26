@@ -1,3 +1,4 @@
+import polygonClipping from 'polygon-clipping';
 import type { LonLat, Mode } from '../src/domain/types.ts';
 
 /** 去掉零宽字符和多余空格 */
@@ -88,4 +89,13 @@ export function pickName(names: string[], groupName: string): { name: string; al
 export function exitName(raw: string | null): string | undefined {
   const name = clean(raw);
   return /^(entr[ée]e|sortie|acc[èe]s|entr[ée]e\s*\/\s*sortie)?$/i.test(name) ? undefined : name;
+}
+
+/** 合并几个范围，只保留外轮廓（中间的空洞对步行圈没有意义） */
+export function unionRings(rings: LonLat[][]): LonLat[][] {
+  if (rings.length <= 1) return rings;
+  const [first, ...rest] = rings.map((ring) => [ring]);
+  return polygonClipping
+    .union(first!, ...rest)
+    .map((polygon) => polygon[0]!.map(([x, y]): LonLat => [round(x), round(y)]));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { uniqueBadges } from './badges.ts';
-import { around, boundsOf, distance, nearest, smoothRing, tilesIn } from './geo.ts';
+import { around, boundsOf, distance, isInside, nearest, smoothRing, tilesIn } from './geo.ts';
 import { createSearch } from './search.ts';
 import { normalize, slugify } from './text.ts';
 import type { Line, LonLat, Station } from './types.ts';
@@ -64,6 +64,27 @@ describe('距离与范围', () => {
   it('tilesIn 找到 Arts et Métiers 所在的瓦片', () => {
     expect(tilesIn([2.3565, 48.8655, 2.3565, 48.8655], 14)).toEqual([[14, 8299, 5635]]);
     expect(tilesIn(around([2.3565, 48.8655], 700), 14).length).toBeLessThanOrEqual(4);
+  });
+
+  it('isInside 判断点是否在任意一个环里', () => {
+    const a: LonLat[] = [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+    ];
+    const b: LonLat[] = [
+      [5, 5],
+      [6, 5],
+      [6, 6],
+      [5, 6],
+      [5, 5],
+    ];
+    expect(isInside([1, 1], [a, b])).toBe(true);
+    expect(isInside([5.5, 5.5], [a, b])).toBe(true);
+    expect(isInside([3, 3], [a, b])).toBe(false);
+    expect(isInside([1, 1], [])).toBe(false);
   });
 
   it('smoothRing 保持闭合，且不超出原范围', () => {

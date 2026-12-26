@@ -34,6 +34,19 @@ export function around(at: LonLat, meters: number): Bounds {
   return [at[0] - dx, at[1] - dy, at[0] + dx, at[1] + dy];
 }
 
+/** 点是否在任意一个闭合环里（射线法） */
+export function isInside([x, y]: LonLat, rings: readonly (readonly LonLat[])[]): boolean {
+  return rings.some((ring) => {
+    let inside = false;
+    for (let i = 1; i < ring.length; i++) {
+      const [x1, y1] = ring[i - 1]!;
+      const [x2, y2] = ring[i]!;
+      if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) inside = !inside;
+    }
+    return inside;
+  });
+}
+
 /** 把闭合折线磨圆（Chaikin）：IGN 返回的步行范围只有十来个顶点 */
 export function smoothRing(ring: readonly LonLat[], iterations = 3): LonLat[] {
   let points = ring.slice(0, -1); // 去掉重复的终点

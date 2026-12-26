@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { distance } from '../src/domain/geo.ts';
+import { distance, isInside } from '../src/domain/geo.ts';
 import type { StationIndex, StationPlan } from '../src/domain/types.ts';
 
 const DATA = join(import.meta.dirname, '../public/data');
@@ -54,6 +54,13 @@ describe('街区图', () => {
   it('绝大多数车站都有步行范围', () => {
     const withWalk = [...plans.values()].filter((p) => p.walk5 && p.walk10).length;
     expect(withWalk / plans.size).toBeGreaterThan(0.95);
+  });
+
+  it('出口几乎都在 5 分钟步行圈内', () => {
+    const outside = [...plans.values()].flatMap((p) =>
+      p.exits.filter((e) => !isInside(e.at, p.walk5 ?? [])),
+    );
+    expect(outside.length).toBeLessThan(40);
   });
 
   // 2026-12-26 与站内海报逐项核对过，完全一致。这里只检查结构：

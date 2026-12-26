@@ -57,7 +57,7 @@ export interface StationPlan {
   exits: Exit[];
   busLines: Record<string, { label: string; color: string; text: string }>;
   bus: BusStop[];
-  /** 步行 5 / 10 分钟可到达的范围（闭合环）；IGN 没有结果时省略 */
-  walk5?: LonLat[];
-  walk10?: LonLat[];
+  /** 从车站或出口步行 5 / 10 分钟可到达的范围，由一个或几个闭合环组成；IGN 没有结果时省略 */
+  walk5?: LonLat[][];
+  walk10?: LonLat[][];
 }

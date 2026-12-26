@@ -225,25 +225,25 @@ export class MapView {
         }),
       ),
     );
-    const rings = ([5, 10] as const).flatMap((min) => {
-      const ring = plan[`walk${min}`];
-      return ring ? [{ min, ring: smoothRing(ring) }] : [];
-    });
+    const zones = ([5, 10] as const).map((min) => ({
+      min,
+      rings: (plan[`walk${min}`] ?? []).map((ring) => smoothRing(ring)),
+    }));
     this.#set(
       'walk',
-      rings.map(({ min, ring }) => ({
+      zones.map(({ min, rings }) => ({
         type: 'Feature',
         properties: { min },
-        geometry: { type: 'LineString', coordinates: ring as Position[] },
+        geometry: { type: 'MultiLineString', coordinates: rings as Position[][] },
       })),
     );
     // 和海报一样，在圈的最北和最南各放一个标签
     this.#set(
       'walkTags',
-      rings.flatMap(({ min, ring }) => {
-        const byLat = ring.toSorted((a, b) => a[1] - b[1]);
+      zones.flatMap(({ min, rings }) => {
+        const byLat = rings.flat().sort((a, b) => a[1] - b[1]);
         const image = `walk|${walkLabel(min)}`;
-        return [byLat[0]!, byLat.at(-1)!].map((at) => point(at, { image }));
+        return byLat.length > 0 ? [byLat[0]!, byLat.at(-1)!].map((at) => point(at, { image })) : [];
       }),
     );
   }
